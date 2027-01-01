@@ -61,11 +61,14 @@ class Configuration {
   StartupTask? startupTask;
   Iterable<String>? appUriHandlerHosts;
   Iterable<String>? languages;
+  Iterable<String> bundleMsixFiles = [];
   String get defaultsIconsFolderPath => p.join(msixAssetsPath, 'icons');
   String get msixToolkitPath =>
       p.join(msixAssetsPath, 'MSIX-Toolkit', 'Redist.x64');
   String get msixPath =>
       p.join(outputPath ?? buildFilesFolder, '${outputName ?? appName}.msix');
+  String get msixBundlePath => p.join(
+      outputPath ?? buildFilesFolder, '${outputName ?? appName}.msixbundle');
   String get appInstallerPath => p.join(publishFolderPath!,
       basename(msixPath).replaceAll('.msix', '.appinstaller'));
   String pubspecYamlPath = "pubspec.yaml";
@@ -144,6 +147,7 @@ class Configuration {
     architecture = _args['architecture'] ?? yaml['architecture'];
     capabilities = _args['capabilities'] ?? yaml['capabilities'];
     languages = _getLanguages(yaml);
+    bundleMsixFiles = _getBundleMsixFiles(yaml);
     appUriHandlerHosts = _getAppUriHandlerHosts(yaml);
     enableAtStartup = _args.wasParsed('enable-at-startup') ||
         yaml['enable_at_startup']?.toString().toLowerCase() == 'true';
@@ -399,6 +403,7 @@ class Configuration {
       ..addOption('architecture', abbr: 'h')
       ..addOption('capabilities', abbr: 'e')
       ..addOption('languages')
+      ..addOption('bundle-msix-files')
       ..addOption('sign-msix')
       ..addOption('install-certificate')
       ..addOption('trim-logo')
@@ -520,6 +525,14 @@ class Configuration {
           ?.split(',')
           .map((e) => e.trim())
           .where((element) => element.isNotEmpty);
+
+  /// Get the msix files that `msix:bundle` puts into the bundle
+  Iterable<String> _getBundleMsixFiles(dynamic config) =>
+      ((_args['bundle-msix-files'] ?? config['bundle_msix_files']) as String?)
+          ?.split(',')
+          .map((e) => e.trim())
+          .where((element) => element.isNotEmpty) ??
+      [];
 
   /// Get the app uri handler hosts list
   Iterable<String>? _getAppUriHandlerHosts(dynamic config) =>

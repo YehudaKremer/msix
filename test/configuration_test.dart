@@ -199,6 +199,34 @@ msix_config:
     });
   });
 
+  group('bundle:', () {
+    test('msix files from yaml', () async {
+      await File(yamlTestPath).writeAsString(
+          '${yamlContent}bundle_msix_files: x64/app.msix, arm64/app.msix');
+      await config.getConfigValues();
+
+      expect(config.bundleMsixFiles, ['x64/app.msix', 'arm64/app.msix']);
+    });
+
+    test('msix files from argument', () async {
+      await File(yamlTestPath).writeAsString(yamlContent);
+      config = Configuration(['--bundle-msix-files', 'a.msix,b.msix'])
+        ..pubspecYamlPath = yamlTestPath
+        ..buildFilesFolder = tempFolderPath;
+      await config.getConfigValues();
+
+      expect(config.bundleMsixFiles, ['a.msix', 'b.msix']);
+    });
+
+    test('bundle path uses the output name', () async {
+      await File(yamlTestPath).writeAsString(
+          '${yamlContent}output_path: out\n  output_name: myapp');
+      await config.getConfigValues();
+
+      expect(config.msixBundlePath, p.join('out', 'myapp.msixbundle'));
+    });
+  });
+
   group('context menu:', () {
     late File fakeContextMenuDll;
     late File fakeContextMenuDll2;

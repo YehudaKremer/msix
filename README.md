@@ -70,6 +70,7 @@ See [Configurations Examples And Use Cases].
 | `trim_logo`                         | `--trim-logo <true/false>`      | If `false`, don't trim the logo image, default is `true`.                                         | `true`                                      |
 | `capabilities`                      | `--capabilities` `-e`           | List of the [capabilities][windows capabilities] the app requires.                                | `internetClient,location,microphone,webcam` |
 | `languages`                         | `--languages`                   | Declares the language resources contained in the package.                                         | `en-us, ja-jp`                              |
+| `bundle_msix_files`                 | `--bundle-msix-files`           | The `.msix` files that `dart run msix:bundle` puts into one `.msixbundle` file.                   | `build\x64.msix, build\arm64.msix`          |
 | `file_extension`                    | `--file-extension` `-f`         | File extensions that the app may be registered to open.                                           | `.picture, .image`                          |
 | `protocol_activation`               | `--protocol-activation`         | [Protocols activation] that will activate the app.                                                | `http,https`                                |
 | `app_uri_handler_hosts`             | `--app-uri-handler-hosts`       | Enable [apps for websites] using app URI handlers app.                                            | `test.com, test2.info`                      |
@@ -204,6 +205,16 @@ After that create a msix installer file from those files with the following comm
 ```console
 dart run msix:pack
 ```
+
+## Msixbundle
+
+The Microsoft Store requires a `.msixbundle` file once a previous submission of the app used one. Create one `.msix` file for each architecture (`dart run msix:create --architecture x64 --output-path build\x64`, then the same with `arm64`), list them in `bundle_msix_files` and run
+
+```console
+dart run msix:bundle
+```
+
+The bundle is written to `output_path` (or the build folder) as `<output_name>.msixbundle`, has the `msix_version` as its version and is signed like the `.msix` file, unless `sign_msix` is `false` or `store` is `true`.
 
 ---
 

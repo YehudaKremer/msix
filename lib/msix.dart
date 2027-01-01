@@ -60,6 +60,30 @@ class Msix {
     _printMsixOutputLocation();
   }
 
+  /// Execute with the `msix:bundle` command
+  Future<void> bundle() async {
+    await _initConfig();
+    Progress loggerProgress = _logger.progress('bundling msix files');
+
+    await MakeAppx().bundle();
+
+    if (_config.signMsix && !_config.store) {
+      SignTool signTool = SignTool();
+
+      if (_config.installCert &&
+          (_config.signToolOptions == null ||
+              _config.signToolOptions!.isEmpty)) {
+        await signTool.installCertificate();
+      }
+
+      await signTool.sign(path: _config.msixBundlePath);
+    }
+
+    loggerProgress.finish(showTiming: true);
+    _logger.write(
+        '${'msixbundle created: '.green}${_config.msixBundlePath.blue.emphasized}');
+  }
+
   /// Execute with the `msix:publish` command
   Future<void> publish() async {
     await _initConfig();

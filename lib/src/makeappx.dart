@@ -27,4 +27,47 @@ class MakeAppx {
     ])
       ..exitOnError();
   }
+
+  /// Bundles the msix files of [Configuration.bundleMsixFiles] into one
+  /// `.msixbundle` file at [Configuration.msixBundlePath].
+  Future<void> bundle() async {
+    _logger.trace('bundling');
+
+    if (_config.bundleMsixFiles.isEmpty) {
+      throw 'no msix files to bundle, check "msix_config: bundle_msix_files" at pubspec.yaml';
+    }
+    for (final msixFile in _config.bundleMsixFiles) {
+      if (!await File(msixFile).exists()) {
+        throw 'The msix file not found in: $msixFile, check "msix_config: bundle_msix_files" at pubspec.yaml';
+      }
+    }
+
+    String makeAppxPath = p.join(_config.msixToolkitPath, 'makeappx.exe');
+
+    // makeappx bundles a folder, and the msix files may share a file name
+    final bundleFolder = await Directory.systemTemp.createTemp('msix_bundle');
+    try {
+      int index = 0;
+      for (final msixFile in _config.bundleMsixFiles) {
+        await File(msixFile).copy(
+            p.join(bundleFolder.path, '${index++}_${p.basename(msixFile)}'));
+      }
+
+      // ignore: avoid_single_cascade_in_expression_statements
+      await Process.run(makeAppxPath, [
+        'bundle',
+        '/v',
+        '/o',
+        '/bv',
+        _config.msixVersion!,
+        '/d',
+        bundleFolder.path,
+        '/p',
+        _config.msixBundlePath
+      ])
+        ..exitOnError();
+    } finally {
+      await bundleFolder.deleteIfExists(recursive: true);
+    }
+  }
 }
