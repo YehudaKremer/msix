@@ -227,6 +227,142 @@ msix_config:
     });
   });
 
+  group('architectures and bundle:', () {
+    test('architectures from yaml list', () async {
+      await File(yamlTestPath).writeAsString(
+          '${yamlContent}architectures: [x64, arm64]\n  bundle: true');
+      await config.getConfigValues();
+
+      expect(config.architectures, ['x64', 'arm64']);
+      expect(config.bundle, isTrue);
+    });
+
+    test('architectures from yaml string', () async {
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: x64, arm64');
+      await config.getConfigValues();
+
+      expect(config.architectures, ['x64', 'arm64']);
+      expect(config.bundle, isFalse);
+    });
+
+    test('architectures and bundle from arguments', () async {
+      await File(yamlTestPath).writeAsString(yamlContent);
+      config = Configuration(['--architectures', 'arm64,x64', '--bundle'])
+        ..pubspecYamlPath = yamlTestPath
+        ..buildFilesFolder = tempFolderPath;
+      await config.getConfigValues();
+
+      expect(config.architectures, ['arm64', 'x64']);
+      expect(config.bundle, isTrue);
+    });
+
+    test('architectures argument wins over the yaml', () async {
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: [x64]');
+      config = Configuration(['--architectures', 'arm64'])
+        ..pubspecYamlPath = yamlTestPath
+        ..buildFilesFolder = tempFolderPath;
+      await config.getConfigValues();
+
+      expect(config.architectures, ['arm64']);
+    });
+
+    test('architectures win over architecture', () async {
+      final String windowsFolder = p.join(tempFolderPath, 'build', 'windows');
+      await Directory(p.join(windowsFolder, 'arm64', 'runner', 'Release'))
+          .create(recursive: true);
+      config.buildFilesFolder = p.join(windowsFolder, 'runner', 'Release');
+      await File(yamlTestPath).writeAsString(
+          '${yamlContent}architecture: x64\n  architectures: [arm64, x64]');
+      await config.getConfigValues();
+      await config.validateConfigValues();
+
+      expect(config.architecture, 'arm64');
+    });
+
+    test('architecture alone still works', () async {
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architecture: arm64');
+      await config.getConfigValues();
+
+      expect(config.architectures, isEmpty);
+      expect(config.msixPath, endsWith('testAppName.msix'));
+    });
+
+    test('invalid architectures', () async {
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: [x64, x86]');
+      await config.getConfigValues();
+
+      await expectLater(
+          config.validateConfigValues,
+          throwsA(predicate(
+              (String error) => error.contains('Architecture can be'))));
+    });
+
+    test('msix path has the architecture in its name', () async {
+      await File(yamlTestPath).writeAsString(
+          '${yamlContent}architectures: [x64, arm64]\n  output_path: out');
+      await config.getConfigValues();
+
+      config.architecture = 'x64';
+      expect(config.msixPath, p.join('out', 'testAppName_x64.msix'));
+      config.architecture = 'arm64';
+      expect(config.msixPath, p.join('out', 'testAppName_arm64.msix'));
+      expect(config.msixBundlePath, p.join('out', 'testAppName.msixbundle'));
+    });
+
+    test('output goes to build/windows/msix without an output path', () async {
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: [x64, arm64]');
+      await config.getConfigValues();
+      config.architecture = 'arm64';
+
+      expect(
+          config.msixPath,
+          p.join(Directory.current.path, 'build', 'windows', 'msix',
+              'testAppName_arm64.msix'));
+    });
+
+    test('selecting an architecture picks its build folder', () async {
+      final String windowsFolder = p.join(tempFolderPath, 'build', 'windows');
+      await Directory(p.join(windowsFolder, 'x64', 'runner', 'Release'))
+          .create(recursive: true);
+      await Directory(p.join(windowsFolder, 'arm64', 'runner', 'Release'))
+          .create(recursive: true);
+      config.buildFilesFolder = p.join(windowsFolder, 'runner', 'Release');
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: [x64, arm64]');
+      await config.getConfigValues();
+
+      await config.selectArchitecture('arm64');
+      expect(config.buildFilesFolder,
+          p.join(windowsFolder, 'arm64', 'runner', 'Release'));
+      await config.selectArchitecture('x64');
+      expect(config.buildFilesFolder,
+          p.join(windowsFolder, 'x64', 'runner', 'Release'));
+    });
+
+    test('a missing build folder is named', () async {
+      final String windowsFolder = p.join(tempFolderPath, 'build', 'windows');
+      final String arm64Folder =
+          p.join(windowsFolder, 'arm64', 'runner', 'Release');
+      await Directory(arm64Folder).create(recursive: true);
+      await File(p.join(arm64Folder, 'testAppName.exe')).create();
+      config.buildFilesFolder = p.join(windowsFolder, 'runner', 'Release');
+      await File(yamlTestPath)
+          .writeAsString('${yamlContent}architectures: [arm64, x64]');
+      await config.getConfigValues();
+      await config.validateConfigValues();
+
+      await expectLater(
+          config.validateArchitecturesBuildFiles,
+          throwsA(predicate((String error) =>
+              error.contains(p.join(windowsFolder, 'runner', 'Release')))));
+    });
+  });
+
   group('context menu:', () {
     late File fakeContextMenuDll;
     late File fakeContextMenuDll2;
