@@ -200,8 +200,8 @@ class SignTool {
     }
   }
 
-  /// Sign the MSIX file with the certificate
-  Future<void> sign() async {
+  /// Sign the MSIX file, or [path] if given, with the certificate
+  Future<void> sign({String? path}) async {
     _logger.trace('signing');
 
     String signToolPath = p.join(_config.msixToolkitPath, 'signtool.exe');
@@ -214,7 +214,7 @@ class SignTool {
         isFullSignToolCommand ? signToolOptions[0] : signToolPath, [
       if (!isFullSignToolCommand) 'sign',
       ...signToolOptions.skip(isFullSignToolCommand ? 1 : 0),
-      _config.msixPath,
+      path ?? _config.msixPath,
     ])
       ..exitOnError();
   }

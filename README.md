@@ -70,6 +70,7 @@ See [Configurations Examples And Use Cases].
 | `trim_logo`                         | `--trim-logo <true/false>`      | If `false`, don't trim the logo image, default is `true`.                                         | `true`                                      |
 | `capabilities`                      | `--capabilities` `-e`           | List of the [capabilities][windows capabilities] the app requires.                                | `internetClient,location,microphone,webcam` |
 | `languages`                         | `--languages`                   | Declares the language resources contained in the package.                                         | `en-us, ja-jp`                              |
+| `bundle_msix_files`                 | `--bundle-msix-files`           | The `.msix` files that `dart run msix:bundle` puts into one `.msixbundle` file.                   | `build\x64.msix, build\arm64.msix`          |
 | `file_extension`                    | `--file-extension` `-f`         | File extensions that the app may be registered to open.                                           | `.picture, .image`                          |
 | `protocol_activation`               | `--protocol-activation`         | [Protocols activation] that will activate the app.                                                | `http,https`                                |
 | `app_uri_handler_hosts`             | `--app-uri-handler-hosts`       | Enable [apps for websites] using app URI handlers app.                                            | `test.com, test2.info`                      |
@@ -92,6 +93,8 @@ See [Configurations Examples And Use Cases].
 | `output_path`        | `--output-path` `-o`           | The directory where the output MSIX file should be stored.                                                                       | `C:\src\some\folder`                                |
 | `output_name`        | `--output-name` `-n`           | The filename that should be given to the created MSIX file.                                                                      | `flutterApp_dev`                                    |
 | `architecture`       | `--architecture` `-h`          | Describes the architecture of the code in the package, `x64` or `arm64`, `x64` is default.                                       | `x64`                                               |
+| `architectures`      | `--architectures`              | Build one `.msix` file for each listed architecture (`x64`, `arm64`), see [Msixbundle](#msixbundle). Wins over `architecture`.   | `x64, arm64`                                        |
+| `bundle`             | `--bundle`                     | Bundle the `.msix` files just created into one signed `.msixbundle` file, default is `false`.                                    | `true`                                              |
 | `build_windows`      | `--build-windows <true/false>` | If `false`, don't run the build command `flutter build windows`, default is `true`.                                              | `true`                                              |
 | `windows_build_args` | `--windows-build-args`         | Any arguments for the `flutter build windows` command.                                                                           | `--obfuscate --split-debug-info=C:\Users\me\folder` |
 
@@ -204,6 +207,23 @@ After that create a msix installer file from those files with the following comm
 ```console
 dart run msix:pack
 ```
+
+## Msixbundle
+
+The Microsoft Store requires a `.msixbundle` file once a previous submission of the app used one. List the architectures and turn on `bundle`, and one `dart run msix:create` creates a `.msix` file for each architecture and bundles them:
+
+```yaml
+msix_config:
+  architectures: [x64, arm64] # CLI: --architectures x64,arm64
+  bundle: true # CLI: --bundle
+```
+
+* Each architecture is packed from its own build folder (`build\windows\x64\runner\Release`, `build\windows\arm64\runner\Release`) into `<output_name>_<architecture>.msix`. The files and the `<output_name>.msixbundle` are written to `output_path`, or to `build\windows\msix` when it is not set. The bundle has the `msix_version` as its version and is signed like the `.msix` files, unless `sign_msix` is `false` or `store` is `true`.
+* `architectures` wins over `architecture` when both are set; `architecture` alone works as before.
+* `flutter build windows` builds only for the architecture of the machine it runs on, and msix does not cross-build. So `build_windows: true` builds that architecture only, and every other listed architecture must already be built (for example on an arm64 machine, then copied to `build\windows\arm64`). When a build folder is missing, msix stops and names it before creating anything.
+* `msix:pack` does the same for the already prepared build folders. `msix:publish` creates one `.msix` file and does not support `architectures`.
+
+`dart run msix:bundle` stays available: it bundles the files listed in `bundle_msix_files` (`--bundle-msix-files`), for example `.msix` files created on different machines. `msix:create --bundle` and `msix:bundle` run the same bundling code.
 
 ---
 

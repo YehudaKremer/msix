@@ -32,6 +32,8 @@ class Configuration {
   String? publisher;
   String? displayName;
   String? architecture;
+  List<String> architectures = [];
+  String? _initialBuildFilesFolder;
   String? capabilities;
   String? logoPath;
   String? executableFileName;
@@ -52,6 +54,7 @@ class Configuration {
   bool showPrompt = false;
   bool forceUpdateFromAnyVersion = false;
   bool store = false;
+  bool bundle = false;
   bool signMsix = true;
   bool installCert = true;
   bool buildWindows = true;
@@ -61,11 +64,22 @@ class Configuration {
   StartupTask? startupTask;
   Iterable<String>? appUriHandlerHosts;
   Iterable<String>? languages;
+  Iterable<String> bundleMsixFiles = [];
   String get defaultsIconsFolderPath => p.join(msixAssetsPath, 'icons');
   String get msixToolkitPath =>
       p.join(msixAssetsPath, 'MSIX-Toolkit', 'Redist.x64');
-  String get msixPath =>
-      p.join(outputPath ?? buildFilesFolder, '${outputName ?? appName}.msix');
+  String get _outputFolder =>
+      outputPath ??
+      (architectures.isEmpty
+          ? buildFilesFolder
+          : p.join(Directory.current.path, 'build', 'windows', 'msix'));
+
+  /// The msix file of the current [architecture], with the architecture in its
+  /// name when [architectures] is set.
+  String get msixPath => p.join(_outputFolder,
+      '${outputName ?? appName}${architectures.isEmpty ? '' : '_$architecture'}.msix');
+  String get msixBundlePath =>
+      p.join(_outputFolder, '${outputName ?? appName}.msixbundle');
   String get appInstallerPath => p.join(publishFolderPath!,
       basename(msixPath).replaceAll('.msix', '.appinstaller'));
   String pubspecYamlPath = "pubspec.yaml";
@@ -142,8 +156,12 @@ class Configuration {
       fileExtension = '.$fileExtension';
     }
     architecture = _args['architecture'] ?? yaml['architecture'];
+    architectures = _getArchitectures(yaml);
+    bundle = _args.wasParsed('bundle') ||
+        yaml['bundle']?.toString().toLowerCase() == 'true';
     capabilities = _args['capabilities'] ?? yaml['capabilities'];
     languages = _getLanguages(yaml);
+    bundleMsixFiles = _getBundleMsixFiles(yaml);
     appUriHandlerHosts = _getAppUriHandlerHosts(yaml);
     enableAtStartup = _args.wasParsed('enable-at-startup') ||
         yaml['enable_at_startup']?.toString().toLowerCase() == 'true';
@@ -244,6 +262,7 @@ class Configuration {
       throw 'you can find your store "publisher" in https://partner.microsoft.com/en-us/dashboard > Product > Product identity > Package/Properties/Publisher';
     }
     if (msixVersion.isNull) msixVersion = '1.0.0.0';
+    if (architectures.isNotEmpty) architecture = architectures.first;
     if (architecture.isNull) architecture = 'x64';
 
     buildFilesFolder = await _updateBuildFilesFolder();
@@ -287,8 +306,9 @@ class Configuration {
       isTestCertificate = true;
     }
 
-    if (!['x64', 'arm64'].contains(architecture)) {
-      throw 'Architecture can be "x64" or "arm64", check "msix_config: architecture" at pubspec.yaml';
+    if (!['x64', 'arm64'].contains(architecture) ||
+        !architectures.every(['x64', 'arm64'].contains)) {
+      throw 'Architecture can be "x64" or "arm64", check "msix_config: architecture" and "msix_config: architectures" at pubspec.yaml';
     }
 
     if (contextMenuConfiguration != null) {
@@ -397,8 +417,10 @@ class Configuration {
       ..addOption('execution-alias')
       ..addOption('file-extension', abbr: 'f')
       ..addOption('architecture', abbr: 'h')
+      ..addOption('architectures')
       ..addOption('capabilities', abbr: 'e')
       ..addOption('languages')
+      ..addOption('bundle-msix-files')
       ..addOption('sign-msix')
       ..addOption('install-certificate')
       ..addOption('trim-logo')
@@ -410,6 +432,7 @@ class Configuration {
       ..addOption('build-windows')
       ..addOption('app-uri-handler-hosts')
       ..addFlag('store')
+      ..addFlag('bundle')
       ..addFlag('enable-at-startup')
       ..addFlag('debug')
       ..addFlag('release')
@@ -423,27 +446,47 @@ class Configuration {
     _args = parser.parse(args.where((arg) => arg != '-v'));
   }
 
+  /// Makes [newArchitecture] the current [architecture] and points
+  /// [buildFilesFolder] at its build folder.
+  Future<void> selectArchitecture(String newArchitecture) async {
+    architecture = newArchitecture;
+    buildFilesFolder = await _updateBuildFilesFolder();
+  }
+
+  /// Checks that the build files of every architecture of [architectures]
+  /// exist, and leaves the first one selected.
+  Future<void> validateArchitecturesBuildFiles() async {
+    for (final String architectureToCheck in architectures) {
+      await selectArchitecture(architectureToCheck);
+      await validateWindowsBuildFiles();
+    }
+    await selectArchitecture(architectures.first);
+  }
+
   Future<String> _updateBuildFilesFolder() async {
+    _initialBuildFilesFolder ??= buildFilesFolder;
+    final String initialFolder = _initialBuildFilesFolder!;
     final String buildFilesFolderStart =
-        buildFilesFolder.substring(0, buildFilesFolder.lastIndexOf('runner'));
+        initialFolder.substring(0, initialFolder.lastIndexOf('runner'));
     final String buildFilesFolderArchitecture =
         p.join(buildFilesFolderStart, architecture);
     final String buildFilesFolderEnd =
-        buildFilesFolder.substring(buildFilesFolder.lastIndexOf('runner'));
+        initialFolder.substring(initialFolder.lastIndexOf('runner'));
 
     if (architecture == 'arm64' &&
         !(await Directory(buildFilesFolderArchitecture).exists())) {
       _logger.stderr(
-          'cannot find arm64 build folder at: $buildFilesFolderArchitecture');
+          'cannot find arm64 build folder at: $buildFilesFolderArchitecture, "flutter build windows" builds only for the architecture of the machine it runs on');
       exit(-1);
     }
 
-    if (await Directory(p.join(buildFilesFolderArchitecture, 'runner'))
-        .exists()) {
-      return p.join(buildFilesFolderStart, architecture, buildFilesFolderEnd);
-    } else {
-      return p.join(buildFilesFolderStart, buildFilesFolderEnd);
-    }
+    final String folder =
+        await Directory(p.join(buildFilesFolderArchitecture, 'runner')).exists()
+            ? p.join(buildFilesFolderStart, architecture, buildFilesFolderEnd)
+            : p.join(buildFilesFolderStart, buildFilesFolderEnd);
+    return createWithDebugBuildFiles
+        ? folder.replaceFirst('Release', 'Debug')
+        : folder;
   }
 
   Future<void> validateAppInstallerConfigValues() async {
@@ -520,6 +563,28 @@ class Configuration {
           ?.split(',')
           .map((e) => e.trim())
           .where((element) => element.isNotEmpty);
+
+  /// Get the msix files that `msix:bundle` puts into the bundle
+
+  /// Get the architectures to build a msix file for, from a yaml list or a
+  /// comma separated string.
+  List<String> _getArchitectures(dynamic config) {
+    final dynamic value = _args['architectures'] ?? config['architectures'];
+    final Iterable<dynamic> items =
+        value is Iterable ? value : (value?.toString().split(',') ?? []);
+    return items
+        .map((e) => e.toString().trim())
+        .where((element) => element.isNotEmpty)
+        .toSet()
+        .toList();
+  }
+
+  Iterable<String> _getBundleMsixFiles(dynamic config) =>
+      ((_args['bundle-msix-files'] ?? config['bundle_msix_files']) as String?)
+          ?.split(',')
+          .map((e) => e.trim())
+          .where((element) => element.isNotEmpty) ??
+      [];
 
   /// Get the app uri handler hosts list
   Iterable<String>? _getAppUriHandlerHosts(dynamic config) =>
