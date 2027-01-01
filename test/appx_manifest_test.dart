@@ -243,6 +243,10 @@ void main() {
             '<uap11:Capability Name="graphicsCaptureProgrammatic" />'),
         true);
     expect(manifestContent.contains('<Capability Name="graphicsCapture'), false);
+    expect(
+        RegExp(r'IgnorableNamespaces="[^"]*\buap11\b[^"]*"')
+            .hasMatch(manifestContent),
+        true);
   });
 
   test('languages is valid', () async {
