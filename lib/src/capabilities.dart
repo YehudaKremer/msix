@@ -10,7 +10,9 @@ const appCapabilities = {
     'remoteSystem',
     'spatialPerception',
     'globalMediaControl',
-    'graphicsCapture',
+    'graphicsCapture'
+  ],
+  'generalUseCapabilitiesUap11': [
     'graphicsCaptureWithoutBorder',
     'graphicsCaptureProgrammatic'
   ],

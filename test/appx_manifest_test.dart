@@ -224,6 +224,31 @@ void main() {
         true);
   });
 
+  test('uap11 capabilities are written with the uap11 prefix', () async {
+    config.capabilities =
+        'graphicsCaptureWithoutBorder,graphicsCaptureProgrammatic';
+    await AppxManifest().generateAppxManifest();
+    var manifestContent =
+        await File(p.join(tempFolderPath, 'AppxManifest.xml')).readAsString();
+    expect(
+        manifestContent.contains(
+            'xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11"'),
+        true);
+    expect(
+        manifestContent.contains(
+            '<uap11:Capability Name="graphicsCaptureWithoutBorder" />'),
+        true);
+    expect(
+        manifestContent.contains(
+            '<uap11:Capability Name="graphicsCaptureProgrammatic" />'),
+        true);
+    expect(manifestContent.contains('<Capability Name="graphicsCapture'), false);
+    expect(
+        RegExp(r'IgnorableNamespaces="[^"]*\buap11\b[^"]*"')
+            .hasMatch(manifestContent),
+        true);
+  });
+
   test('languages is valid', () async {
     config.languages = ['en-us', 'he-il'];
     await AppxManifest().generateAppxManifest();

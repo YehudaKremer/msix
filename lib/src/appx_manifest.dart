@@ -25,6 +25,7 @@ class AppxManifest {
           xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7" 
           xmlns:uap8="http://schemas.microsoft.com/appx/manifest/uap/windows10/8" 
           xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10" 
+          xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11" 
           xmlns:iot="http://schemas.microsoft.com/appx/manifest/iot/windows10" 
           xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10" 
           xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2" 
@@ -37,7 +38,7 @@ class AppxManifest {
           xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10" 
           xmlns:com2="http://schemas.microsoft.com/appx/manifest/com/windows10/2" 
           xmlns:com3="http://schemas.microsoft.com/appx/manifest/com/windows10/3" 
-          IgnorableNamespaces="uap3 desktop">
+          IgnorableNamespaces="uap3 desktop uap11">
     <Identity Name="${_config.identityName}" Version="${_config.msixVersion}"
               Publisher="${_config.publisher!.replaceAll(' = ', '=').toHtmlEscape()}" ProcessorArchitecture="${_config.architecture}" />
     <Properties>
@@ -229,6 +230,10 @@ class AppxManifest {
       } else if (appCapabilities['generalUseCapabilitiesUap']!
           .contains(capability)) {
         capabilitiesString += '<uap:Capability Name="$capability" />$newline';
+      } else if (appCapabilities['generalUseCapabilitiesUap11']!
+          .contains(capability)) {
+        capabilitiesString +=
+            '<uap11:Capability Name="$capability" />$newline';
       } else if (appCapabilities['generalUseCapabilitiesIot']!
           .contains(capability)) {
         capabilitiesString += '<iot:Capability Name="$capability" />$newline';
